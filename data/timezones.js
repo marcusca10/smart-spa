@@ -1,0 +1,87 @@
+// timezones.js — Curated list of IANA timezones with their POSIX TZ strings.
+// The dropdown shows the IANA "name"; the firmware stores and uses "tz".
+// POSIX strings include DST rules where applicable (best-effort; verify for
+// less common zones). Loaded before app.js.
+window.TIMEZONES = [
+  // --- UTC ---
+  { name: 'Etc/UTC', tz: 'UTC0' },
+
+  // --- Europe ---
+  { name: 'Europe/London', tz: 'GMT0BST,M3.5.0/1,M10.5.0' },
+  { name: 'Europe/Dublin', tz: 'IST-1GMT0,M10.5.0,M3.5.0/1' },
+  { name: 'Europe/Lisbon', tz: 'WET0WEST,M3.5.0/1,M10.5.0' },
+  { name: 'Europe/Madrid', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+  { name: 'Europe/Paris', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+  { name: 'Europe/Brussels', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+  { name: 'Europe/Amsterdam', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+  { name: 'Europe/Berlin', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+  { name: 'Europe/Zurich', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+  { name: 'Europe/Rome', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+  { name: 'Europe/Vienna', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+  { name: 'Europe/Prague', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+  { name: 'Europe/Warsaw', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+  { name: 'Europe/Stockholm', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+  { name: 'Europe/Oslo', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+  { name: 'Europe/Copenhagen', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+  { name: 'Europe/Budapest', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+  { name: 'Europe/Athens', tz: 'EET-2EEST,M3.5.0/3,M10.5.0/4' },
+  { name: 'Europe/Helsinki', tz: 'EET-2EEST,M3.5.0/3,M10.5.0/4' },
+  { name: 'Europe/Bucharest', tz: 'EET-2EEST,M3.5.0/3,M10.5.0/4' },
+  { name: 'Europe/Kiev', tz: 'EET-2EEST,M3.5.0/3,M10.5.0/4' },
+  { name: 'Europe/Istanbul', tz: '<+03>-3' },
+  { name: 'Europe/Moscow', tz: 'MSK-3' },
+
+  // --- Africa ---
+  { name: 'Africa/Casablanca', tz: '<+01>-1' },
+  { name: 'Africa/Lagos', tz: 'WAT-1' },
+  { name: 'Africa/Cairo', tz: 'EET-2EEST,M4.5.5,M10.5.4' },
+  { name: 'Africa/Johannesburg', tz: 'SAST-2' },
+  { name: 'Africa/Nairobi', tz: 'EAT-3' },
+
+  // --- Asia ---
+  { name: 'Asia/Jerusalem', tz: 'IST-2IDT,M3.4.4/26,M10.5.0' },
+  { name: 'Asia/Dubai', tz: '<+04>-4' },
+  { name: 'Asia/Tehran', tz: '<+0330>-3:30' },
+  { name: 'Asia/Karachi', tz: 'PKT-5' },
+  { name: 'Asia/Kolkata', tz: 'IST-5:30' },
+  { name: 'Asia/Dhaka', tz: '<+06>-6' },
+  { name: 'Asia/Bangkok', tz: '<+07>-7' },
+  { name: 'Asia/Jakarta', tz: 'WIB-7' },
+  { name: 'Asia/Shanghai', tz: 'CST-8' },
+  { name: 'Asia/Hong_Kong', tz: 'HKT-8' },
+  { name: 'Asia/Singapore', tz: '<+08>-8' },
+  { name: 'Asia/Manila', tz: 'PST-8' },
+  { name: 'Asia/Taipei', tz: 'CST-8' },
+  { name: 'Asia/Seoul', tz: 'KST-9' },
+  { name: 'Asia/Tokyo', tz: 'JST-9' },
+
+  // --- Australia / Pacific ---
+  { name: 'Australia/Perth', tz: 'AWST-8' },
+  { name: 'Australia/Adelaide', tz: 'ACST-9:30ACDT,M10.1.0,M4.1.0/3' },
+  { name: 'Australia/Brisbane', tz: 'AEST-10' },
+  { name: 'Australia/Sydney', tz: 'AEST-10AEDT,M10.1.0,M4.1.0/3' },
+  { name: 'Australia/Melbourne', tz: 'AEST-10AEDT,M10.1.0,M4.1.0/3' },
+  { name: 'Pacific/Auckland', tz: 'NZST-12NZDT,M9.5.0,M4.1.0/3' },
+  { name: 'Pacific/Honolulu', tz: 'HST10' },
+
+  // --- North America ---
+  { name: 'America/Anchorage', tz: 'AKST9AKDT,M3.2.0,M11.1.0' },
+  { name: 'America/Los_Angeles', tz: 'PST8PDT,M3.2.0,M11.1.0' },
+  { name: 'America/Vancouver', tz: 'PST8PDT,M3.2.0,M11.1.0' },
+  { name: 'America/Phoenix', tz: 'MST7' },
+  { name: 'America/Denver', tz: 'MST7MDT,M3.2.0,M11.1.0' },
+  { name: 'America/Chicago', tz: 'CST6CDT,M3.2.0,M11.1.0' },
+  { name: 'America/Mexico_City', tz: 'CST6' },
+  { name: 'America/New_York', tz: 'EST5EDT,M3.2.0,M11.1.0' },
+  { name: 'America/Toronto', tz: 'EST5EDT,M3.2.0,M11.1.0' },
+  { name: 'America/Halifax', tz: 'AST4ADT,M3.2.0,M11.1.0' },
+  { name: 'America/St_Johns', tz: 'NST3:30NDT,M3.2.0,M11.1.0' },
+
+  // --- Central / South America ---
+  { name: 'America/Bogota', tz: '<-05>5' },
+  { name: 'America/Lima', tz: '<-05>5' },
+  { name: 'America/Santiago', tz: '<-04>4<-03>,M9.1.6/24,M4.1.6/24' },
+  { name: 'America/Caracas', tz: '<-04>4' },
+  { name: 'America/Sao_Paulo', tz: '<-03>3' },
+  { name: 'America/Argentina/Buenos_Aires', tz: '<-03>3' },
+];

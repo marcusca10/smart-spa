@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Smart-SPA</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>Smart&#8209;SPA</h1>
+    <nav>
+      <button class="tab active" data-tab="dashboard">Dashboard</button>
+      <button class="tab" data-tab="config">Configuration</button>
+      <button class="tab" data-tab="schedule">Schedule</button>
+      <button class="tab" data-tab="about">About</button>
+    </nav>
+    <div id="conn" class="conn">&#9679; connecting&hellip;</div>
+  </header>
+
+  <!-- ===================== DASHBOARD ===================== -->
+  <main id="dashboard" class="page active">
+    <section class="card temp-card">
+      <div class="temp-now">
+        <span id="waterTemp">--</span><span id="tempUnit">&deg;C</span>
+      </div>
+      <div class="temp-label">Water temperature</div>
+      <div id="heatingBadge" class="badge hidden">Heating</div>
+
+      <div class="setpoint">
+        <button id="spDown" class="round">&minus;</button>
+        <div class="setpoint-val">
+          <span id="setpoint">--</span><small>set</small>
+        </div>
+        <button id="spUp" class="round">&plus;</button>
+      </div>
+
+      <div class="row">
+        <label class="switch-row">
+          <span>Heat mode</span>
+          <input type="checkbox" id="heatMode" />
+        </label>
+        <label class="switch-row">
+          <span>&deg;F units</span>
+          <input type="checkbox" id="unitToggle" />
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Controls</h2>
+      <div class="control" id="pump1Row">
+        <span>Pump 1</span>
+        <div class="seg" id="pump1Seg">
+          <button data-speed="0">Off</button>
+          <button data-speed="1">Low</button>
+          <button data-speed="2">High</button>
+        </div>
+      </div>
+      <div class="control" id="pump2Row">
+        <span>Pump 2</span>
+        <label class="switch"><input type="checkbox" id="pump2" /><i></i></label>
+      </div>
+      <div class="control" id="lightRow">
+        <span>Light</span>
+        <label class="switch"><input type="checkbox" id="light" /><i></i></label>
+      </div>
+      <div class="control" id="rgbRow" class="hidden">
+        <span>Light colour</span>
+        <input type="color" id="rgb" value="#ffffff" />
+      </div>
+      <div class="control" id="ozoneRow">
+        <span>Ozone</span>
+        <label class="switch"><input type="checkbox" id="ozone" /><i></i></label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Status</h2>
+      <div class="grid2">
+        <div><small>Heater sensor</small><div id="heaterTemp">--</div></div>
+        <div><small>Power now</small><div id="powerW">--</div></div>
+        <div><small>Energy</small><div id="energy">--</div></div>
+        <div><small>Circulation</small><div id="circ">--</div></div>
+      </div>
+      <div id="faults" class="faults"></div>
+    </section>
+  </main>
+
+  <!-- ============ CONFIG + SCHEDULE (single form) ============ -->
+  <form id="cfgForm">
+    <main id="config" class="page">
+      <details class="card" open>
+        <summary>General</summary>
+        <div class="cfg-body">
+          <label>Hostname <input name="hostname" /></label>
+          <label>Spa driver
+            <select name="driverId" id="driverSel"></select>
+          </label>
+          <label>Display panel
+            <select name="displayId" id="displaySel"></select>
+          </label>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary>Network</summary>
+        <div class="cfg-body">
+          <h3>WiFi (station)</h3>
+          <div class="cfg-grid">
+            <label>SSID <input name="wifiSsid" /></label>
+            <label>Password <input name="wifiPassword" type="password" placeholder="(unchanged)" /></label>
+          </div>
+          <h3>Access-point fallback</h3>
+          <div class="cfg-grid">
+            <label>AP SSID <input name="apSsid" /></label>
+            <label>AP password <input name="apPassword" type="password" placeholder="(unchanged)" /></label>
+          </div>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary>Temperature</summary>
+        <div class="cfg-body">
+          <div class="cfg-grid">
+            <label>Min setpoint &deg;C <input name="minSetpointC" type="number" step="0.5" /></label>
+            <label>Max setpoint &deg;C <input name="maxSetpointC" type="number" step="0.5" /></label>
+            <label>Hysteresis &deg;C <input name="hysteresisC" type="number" step="0.1" /></label>
+            <label>Flow-fault &Delta;&deg;C <input name="flowFaultDeltaC" type="number" step="0.5" /></label>
+          </div>
+          <label class="inline"><input name="useFahrenheit" type="checkbox" /> Display in &deg;F</label>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary>MQTT &amp; Home Assistant</summary>
+        <div class="cfg-body">
+          <label class="inline"><input name="mqttEnabled" type="checkbox" /> Enable MQTT</label>
+          <div class="cfg-grid">
+            <label>Host <input name="mqttHost" /></label>
+            <label>Port <input name="mqttPort" type="number" /></label>
+            <label>User <input name="mqttUser" /></label>
+            <label>Password <input name="mqttPassword" type="password" placeholder="(unchanged)" /></label>
+            <label>Base topic <input name="mqttBaseTopic" /></label>
+            <label>Heartbeat (s) <input name="mqttHeartbeatSec" type="number" min="0" step="1" /></label>
+          </div>
+          <h3>Home Assistant</h3>
+          <label class="inline"><input name="haDiscovery" type="checkbox" /> Enable discovery</label>
+          <label>Discovery prefix <input name="haDiscoveryPrefix" /></label>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary>Energy (watts per load)</summary>
+        <div class="cfg-body">
+          <div class="cfg-grid">
+            <label>Heater <input name="powerHeaterW" type="number" /></label>
+            <label>Pump1 low <input name="powerPump1LowW" type="number" /></label>
+            <label>Pump1 high <input name="powerPump1HighW" type="number" /></label>
+            <label>Pump2 <input name="powerPump2W" type="number" /></label>
+            <label>Circulation <input name="powerCirculationW" type="number" /></label>
+            <label>Ozone <input name="powerOzoneW" type="number" /></label>
+            <label>Light <input name="powerLightW" type="number" /></label>
+          </div>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary>Security</summary>
+        <div class="cfg-body">
+          <label>Admin user <input name="adminUser" /></label>
+          <label>Admin password <input name="adminPassword" type="password" placeholder="(unchanged, empty = disable)" /></label>
+        </div>
+      </details>
+    </main>
+
+    <!-- ===================== SCHEDULE ===================== -->
+    <main id="schedule" class="page">
+      <details class="card" open>
+        <summary>Date &amp; time</summary>
+        <div class="cfg-body">
+          <label>Timezone
+            <div class="tz-row">
+              <select name="tzName" id="tzSel"></select>
+              <button type="button" id="tzDetect" class="secondary">Detect</button>
+            </div>
+          </label>
+          <small id="tzInfo" class="hint"></small>
+          <h3>Time servers (NTP)</h3>
+          <div class="cfg-grid">
+            <label>Server 1 <input name="ntpServer" /></label>
+            <label>Server 2 <input name="ntpServer2" placeholder="(optional)" /></label>
+            <label>Server 3 <input name="ntpServer3" placeholder="(optional)" /></label>
+          </div>
+        </div>
+      </details>
+
+      <details class="card" open>
+        <summary>Schedules</summary>
+        <div class="cfg-body">
+          <small class="hint">Times are entered in the spa's local timezone and
+            stored in UTC. Recurring windows do not shift with daylight saving.</small>
+          <div id="schedules"></div>
+          <button type="button" id="addSchedule" class="secondary">+ Add window</button>
+        </div>
+      </details>
+    </main>
+  </form>
+
+  <!-- ===================== ABOUT ===================== -->
+  <main id="about" class="page">
+    <section class="card">
+      <h2>Device</h2>
+      <div class="grid2">
+        <div><small>Model</small><div id="aboutModel">&mdash;</div></div>
+        <div><small>Firmware</small><div id="aboutFw">&mdash;</div></div>
+        <div><small>Address</small><div id="aboutIp">&mdash;</div></div>
+        <div><small>Hostname</small><div id="aboutHost">&mdash;</div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Firmware update</h2>
+      <p class="hint">Firmware and filesystem images are flashed through the
+        built-in updater.</p>
+      <a href="/update" target="_blank" rel="noopener">
+        <button type="button" class="secondary">Open updater</button>
+      </a>
+    </section>
+
+    <section class="card">
+      <h2>Factory reset</h2>
+      <p class="hint">Erases all saved settings (WiFi, MQTT, schedules,
+        calibration and credentials) and restarts the controller with factory
+        defaults. This cannot be undone.</p>
+      <button type="button" id="factoryResetBtn" class="danger">Factory reset&hellip;</button>
+    </section>
+  </main>
+
+  <!-- Sticky unsaved-changes bar -->
+  <div id="saveBar" class="savebar hidden">
+    <span>You have unsaved changes</span>
+    <div class="savebar-actions">
+      <button type="button" id="discardBtn" class="secondary">Discard</button>
+      <button type="submit" form="cfgForm" class="primary">Save &amp; reboot</button>
+    </div>
+  </div>
+
+  <!-- Generic confirm modal -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-box">
+      <h3 id="modalTitle"></h3>
+      <p id="modalMsg"></p>
+      <label id="modalCheckWrap" class="inline hidden">
+        <input type="checkbox" id="modalCheck" /> <span id="modalCheckText"></span>
+      </label>
+      <div class="modal-actions" id="modalActions"></div>
+    </div>
+  </div>
+
+  <script src="timezones.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

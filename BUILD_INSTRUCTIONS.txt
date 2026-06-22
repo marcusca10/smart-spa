@@ -1,0 +1,90 @@
+==============================================================================
+ Smart-SPA — Build machine setup & continuation instructions
+==============================================================================
+
+This is an ESP32 custom spa controller firmware (PlatformIO + Arduino).
+The project is self-contained: PlatformIO pulls every library from
+platformio.ini, so the build machine only needs PlatformIO + this folder.
+
+------------------------------------------------------------------------------
+1. UNPACK
+------------------------------------------------------------------------------
+Unzip smart-spa.zip to a working folder, e.g.:
+    C:\dev\smart-spa   (or anywhere you like)
+
+You do NOT need the .pio/ build folder (PlatformIO regenerates it).
+Everything required is here: src/, data/, docs/, platformio.ini,
+partitions.csv, .gitignore.
+
+------------------------------------------------------------------------------
+2. (OPTIONAL) INITIALIZE GIT
+------------------------------------------------------------------------------
+    cd <project folder>
+    git init
+    git add .
+    git commit -m "Smart-SPA WIP import"
+    git remote add origin <your-repo-url>
+    git push -u origin main
+
+.gitignore already excludes build artifacts (.pio, etc.).
+
+------------------------------------------------------------------------------
+3. INSTALL PLATFORMIO
+------------------------------------------------------------------------------
+Either:
+  - VS Code -> Extensions -> install "PlatformIO IDE", OR
+  - CLI:  pip install platformio
+
+------------------------------------------------------------------------------
+4. BUILD / FLASH  (from the project root)
+------------------------------------------------------------------------------
+    pio run                 # compile firmware
+                            #   (first run downloads toolchain + libs; needs internet)
+    pio run -t upload       # flash firmware over USB
+    pio run -t uploadfs     # flash the web UI (data/ -> LittleFS)   <-- DON'T FORGET
+    pio device monitor      # serial log @ 115200
+
+IMPORTANT: firmware alone will NOT serve the web UI. You must run
+'uploadfs' to push the data/ folder to LittleFS at least once (and again
+whenever files under data/ change).
+
+------------------------------------------------------------------------------
+5. KEY BUILD CONFIG (already set in platformio.ini)
+------------------------------------------------------------------------------
+  board                = esp32dev
+  framework            = arduino
+  board_build.partitions = partitions.csv   (dual OTA app slots + LittleFS)
+  board_build.filesystem = littlefs
+  build flag           -DELEGANTOTA_USE_ASYNC_WEBSERVER=1   (REQUIRED by ElegantOTA)
+  build flag           -DSPA_FW_VERSION=\"1.0.0\"
+
+  lib_deps:
+    bblanchon/ArduinoJson @ ^7.1.0
+    knolleary/PubSubClient @ ^2.8
+    adafruit/Adafruit MCP23017 Arduino Library @ ^2.3.2
+    dawidchyrzynski/home-assistant-integration @ ^2.0.0   (ArduinoHA)
+    ayushsharma82/ElegantOTA @ ^3.1.0
+    https://github.com/ESP32Async/AsyncTCP
+    https://github.com/ESP32Async/ESPAsyncWebServer
+
+------------------------------------------------------------------------------
+6. FIRST-BUILD EXPECTATIONS / CAVEATS
+------------------------------------------------------------------------------
+  - Nothing has been compiled yet this session — the first 'pio run' is the
+    first real validation. If you hit compile errors, capture the full output;
+    they're most likely minor (includes / API drift in a pinned lib).
+  - First build is slow (downloads ESP32 toolchain + all libraries).
+  - After flashing, remember 'uploadfs'.
+  - VL700S display driver: protocol implemented from the reverse-engineering
+    docs, but clock timing (kClockHalfUs) and per-segment bit mapping still
+    need verification with a logic analyzer on the real panel.
+  - WARNING (hardware): VL700S RJ45 pins 1 & 2 carry ~18V — do not feed them
+    into ESP32 GPIO directly.
+
+------------------------------------------------------------------------------
+7. CONTINUING THE AI SESSION CONTEXT
+------------------------------------------------------------------------------
+  SESSION_CONTEXT.md (in this folder) contains the accumulated repo-scoped
+  notes (architecture, conventions, decisions) plus a changelog of what was
+  done in the most recent session. Point your assistant at it to pick up
+  where we left off.
