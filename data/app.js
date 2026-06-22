@@ -453,6 +453,84 @@ $('#cfgForm').addEventListener('submit', (e) => {
 
 $('#discardBtn').addEventListener('click', () => loadConfig());
 
+// ---------- WiFi network scan (SSID picker) ----------
+function signalLabel(rssi) {
+  if (rssi >= -60) return 'excellent';
+  if (rssi >= -70) return 'good';
+  if (rssi >= -80) return 'fair';
+  return 'weak';
+}
+
+function renderNetworks(nets) {
+  const list = $('#ssidResults');
+  list.innerHTML = '';
+  if (!nets.length) {
+    list.hidden = true;
+    return;
+  }
+  nets.forEach((nw) => {
+    const li = document.createElement('li');
+    li.className = 'ssid-item';
+    li.tabIndex = 0;
+    li.setAttribute('role', 'button');
+    const left = document.createElement('span');
+    left.className = 'ssid-name';
+    left.textContent = nw.ssid;
+    const right = document.createElement('span');
+    right.className = 'ssid-meta';
+    right.textContent = (nw.secure ? '\uD83D\uDD12 ' : '') + signalLabel(nw.rssi);
+    li.appendChild(left);
+    li.appendChild(right);
+    const pick = () => {
+      const ssidInput = $('#cfgForm').elements['wifiSsid'];
+      ssidInput.value = nw.ssid;
+      ssidInput.dispatchEvent(new Event('input', { bubbles: true }));
+      list.querySelectorAll('.ssid-item').forEach((el) =>
+        el.classList.remove('selected'));
+      li.classList.add('selected');
+      const pw = $('#cfgForm').elements['wifiPassword'];
+      if (pw) pw.focus();
+    };
+    li.addEventListener('click', pick);
+    li.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
+    });
+    list.appendChild(li);
+  });
+  list.hidden = false;
+}
+
+async function scanWifi() {
+  const btn = $('#scanWifiBtn');
+  const status = $('#scanStatus');
+  btn.disabled = true;
+  status.textContent = 'Scanning\u2026';
+  try {
+    for (let attempt = 0; attempt < 15; attempt++) {
+      const r = await fetch('api/wifi/scan');
+      if (!r.ok) { status.textContent = 'Scan failed.'; return; }
+      const d = await r.json();
+      if (d.scanning) {
+        await new Promise((res) => setTimeout(res, 1000));
+        continue;
+      }
+      const nets = (d.networks || []).sort((a, b) => b.rssi - a.rssi);
+      renderNetworks(nets);
+      status.textContent = nets.length
+        ? nets.length + ' network(s) found \u2014 tap one to select.'
+        : 'No networks found.';
+      return;
+    }
+    status.textContent = 'Scan timed out.';
+  } catch (e) {
+    status.textContent = 'Scan failed.';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$('#scanWifiBtn').addEventListener('click', scanWifi);
+
 // Generic confirm modal. Returns a promise resolving to the chosen button value.
 function openModal({ title, message, buttons, requireCheck, checkText }) {
   const modal = $('#modal');

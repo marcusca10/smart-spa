@@ -90,6 +90,16 @@ details.card > .cfg-body > h3:first-child { margin-top: 0; }
 @media (min-width: 520px) {
   .cfg-grid { grid-template-columns: 1fr 1fr; }
 }
+.cfg-actions { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 0.2rem 0 0.6rem; }
+.cfg-actions .hint { display: inline; margin: 0; }
+
+.ssid-results { list-style: none; margin: 0 0 0.6rem; padding: 0; border: 1px solid var(--border, #2a3344); border-radius: 8px; overflow: hidden; }
+.ssid-item { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.6rem 0.8rem; cursor: pointer; border-top: 1px solid var(--border, #2a3344); }
+.ssid-item:first-child { border-top: none; }
+.ssid-item:hover, .ssid-item:focus { background: rgba(127, 170, 255, 0.12); outline: none; }
+.ssid-item.selected { background: rgba(127, 170, 255, 0.22); }
+.ssid-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ssid-meta { flex: none; font-size: 0.82rem; opacity: 0.75; }
 
 .temp-card { text-align: center; }
 .temp-now { font-size: 3.4rem; font-weight: 700; }

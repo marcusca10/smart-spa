@@ -5,6 +5,7 @@
 #include <AsyncJson.h>
 #include <ElegantOTA.h>
 #include <LittleFS.h>
+#include <WiFi.h>
 
 #include "config/Config.h"
 #include "core/SpaError.h"
@@ -206,6 +207,43 @@ void WebInterface::setupRoutes() {
     req->send(200, "application/json", "{\"ok\":true}");
     delay(200);
     ESP.restart();
+  });
+
+  // ---- WiFi scan (populates the SSID picker in the UI) ----
+  // First GET kicks off an async scan and returns {"scanning":true}; the UI
+  // polls until the network list is ready. Async keeps the web server
+  // responsive (a blocking scan would stall the AsyncTCP task).
+  server_.on("/api/wifi/scan", HTTP_GET, [this](AsyncWebServerRequest* req) {
+    if (!authOk(req)) return;
+    int n = WiFi.scanComplete();
+    if (n == WIFI_SCAN_FAILED) {
+      WiFi.scanNetworks(/*async=*/true, /*show_hidden=*/false);
+      n = WIFI_SCAN_RUNNING;
+    }
+    JsonDocument doc;
+    if (n == WIFI_SCAN_RUNNING) {
+      doc["scanning"] = true;
+    } else {
+      doc["scanning"] = false;
+      JsonArray nets = doc["networks"].to<JsonArray>();
+      for (int i = 0; i < n; i++) {
+        String ssid = WiFi.SSID(i);
+        if (ssid.isEmpty()) continue;
+        bool dup = false;
+        for (JsonObject e : nets) {
+          if (ssid == e["ssid"].as<const char*>()) { dup = true; break; }
+        }
+        if (dup) continue;
+        JsonObject e = nets.add<JsonObject>();
+        e["ssid"] = ssid;
+        e["rssi"] = WiFi.RSSI(i);
+        e["secure"] = WiFi.encryptionType(i) != WIFI_AUTH_OPEN;
+      }
+      WiFi.scanDelete();
+    }
+    String out;
+    serializeJson(doc, out);
+    req->send(200, "application/json", out);
   });
 
   // ---- Static web UI from LittleFS ----

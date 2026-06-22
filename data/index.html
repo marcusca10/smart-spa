@@ -108,9 +108,14 @@
         <div class="cfg-body">
           <h3>WiFi (station)</h3>
           <div class="cfg-grid">
-            <label>SSID <input name="wifiSsid" /></label>
+            <label>SSID <input name="wifiSsid" autocomplete="off" /></label>
             <label>Password <input name="wifiPassword" type="password" placeholder="(unchanged)" /></label>
           </div>
+          <div class="cfg-actions">
+            <button type="button" id="scanWifiBtn" class="secondary">Scan networks</button>
+            <span id="scanStatus" class="hint"></span>
+          </div>
+          <ul id="ssidResults" class="ssid-results" hidden></ul>
           <h3>Access-point fallback</h3>
           <div class="cfg-grid">
             <label>AP SSID <input name="apSsid" /></label>
