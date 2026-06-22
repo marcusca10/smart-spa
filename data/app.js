@@ -30,6 +30,36 @@ function markDirty() {
 function clearDirty() {
   cfgDirty = false;
   $('#saveBar').classList.add('hidden');
+  $$('#config details').forEach((d) => { delete d.dataset.modified; });
+}
+
+// Collapse the configuration sections back to their default (only the first
+// open) and forget which ones were edited. Called when navigating.
+function resetConfigSections() {
+  $$('#config details').forEach((d, i) => { d.open = (i === 0); });
+}
+
+// Mark the edited section so the accordion keeps it open while the user works.
+function onCfgEdit(e) {
+  markDirty();
+  const sec = e.target.closest ? e.target.closest('details') : null;
+  if (sec) sec.dataset.modified = 'true';
+}
+
+// Accordion: opening a configuration section collapses the others, except any
+// section that has unsaved edits (so changes are never hidden by accident).
+function initConfigAccordion() {
+  const sections = $$('#config details');
+  sections.forEach((d) => {
+    d.addEventListener('toggle', () => {
+      if (!d.open) return;
+      sections.forEach((other) => {
+        if (other !== d && other.open && other.dataset.modified !== 'true') {
+          other.open = false;
+        }
+      });
+    });
+  });
 }
 
 function switchTab(name) {
@@ -37,6 +67,8 @@ function switchTab(name) {
   $$('.page').forEach((x) => x.classList.toggle('active', x.id === name));
   $('#notifBtn').classList.toggle('active', name === 'notifications');
   if (SETTINGS_TABS.includes(name) && !cfgLoaded) loadConfig();
+  resetConfigSections();
+  window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
 // Navigate to a tab/page, prompting to save or discard unsaved config edits
@@ -75,9 +107,10 @@ async function openWifiSetup() {
 
 $('#apSetupBtn').addEventListener('click', openWifiSetup);
 
-// Any edit inside the settings form flags it dirty.
-$('#cfgForm').addEventListener('input', markDirty);
-$('#cfgForm').addEventListener('change', markDirty);
+// Any edit inside the settings form flags it dirty and keeps its section open.
+$('#cfgForm').addEventListener('input', onCfgEdit);
+$('#cfgForm').addEventListener('change', onCfgEdit);
+initConfigAccordion();
 
 // Warn before closing/reloading the page with unsaved edits.
 window.addEventListener('beforeunload', (e) => {
