@@ -15,11 +15,24 @@
       <button class="tab" data-tab="schedule">Schedule</button>
       <button class="tab" data-tab="about">About</button>
     </nav>
-    <div id="conn" class="conn">&#9679; connecting&hellip;</div>
+    <div class="header-right">
+      <div id="conn" class="conn">&#9679; connecting&hellip;</div>
+      <button id="notifBtn" class="notif-btn" type="button" title="Notifications" aria-label="Notifications">
+        <span class="notif-ico" aria-hidden="true">&#128276;</span>
+        <span id="notifBadge" class="notif-badge hidden">0</span>
+      </button>
+    </div>
   </header>
 
   <!-- ===================== DASHBOARD ===================== -->
   <main id="dashboard" class="page active">
+    <div id="apBanner" class="ap-banner hidden">
+      <div class="ap-banner-text">
+        <strong id="apBannerTitle">Access&#8209;point mode</strong>
+        <span id="apBannerText">The spa isn&rsquo;t connected to Wi&#8209;Fi yet. Set up your network to finish.</span>
+      </div>
+      <button type="button" id="apSetupBtn" class="primary">Set up Wi&#8209;Fi</button>
+    </div>
     <section class="card temp-card">
       <div class="temp-now">
         <span id="waterTemp">--</span><span id="tempUnit">&deg;C</span>
@@ -83,7 +96,6 @@
         <div><small>Energy</small><div id="energy">--</div></div>
         <div><small>Circulation</small><div id="circ">--</div></div>
       </div>
-      <div id="faults" class="faults"></div>
     </section>
   </main>
 
@@ -103,7 +115,7 @@
         </div>
       </details>
 
-      <details class="card">
+      <details class="card" id="netSection">
         <summary>Network</summary>
         <div class="cfg-body">
           <h3>WiFi (station)</h3>
@@ -242,6 +254,17 @@
     </section>
   </main>
 
+  <!-- ===================== NOTIFICATIONS ===================== -->
+  <main id="notifications" class="page">
+    <section class="card">
+      <h2>Notifications</h2>
+      <p class="hint">Active alerts reported by the controller. Warnings and
+        informational messages will also appear here in the future.</p>
+      <div id="notifList" class="notif-list"></div>
+      <p id="notifEmpty" class="notif-empty hint">No notifications.</p>
+    </section>
+  </main>
+
   <!-- Sticky unsaved-changes bar -->
   <div id="saveBar" class="savebar hidden">
     <span>You have unsaved changes</span>
@@ -263,7 +286,33 @@
     </div>
   </div>
 
+  <!-- Reboot / setup progress overlay -->
+  <div id="rebootOverlay" class="reboot-overlay hidden">
+    <div class="reboot-box">
+      <div class="notif-item info reboot-card">
+        <span class="notif-item-ico">&#8505;&#65039;</span>
+        <div class="notif-item-body">
+          <div id="rebootTitle" class="notif-item-title"></div>
+          <div id="rebootMsg" class="notif-item-detail"></div>
+          <ol id="rebootSteps" class="reboot-steps hidden"></ol>
+          <div id="rebootReconnecting" class="reconnecting hidden">
+            <span class="reconnecting-dot"></span>
+            <span id="rebootReconnectingText"></span>
+          </div>
+          <div id="rebootLinkWrap" class="reboot-link-wrap hidden">
+            <span id="rebootLinkIntro"></span>
+            <a id="rebootLink" class="reboot-link" href="#"></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transient toast -->
+  <div id="toast" class="toast hidden"></div>
+
   <script src="timezones.js"></script>
+  <script src="messages.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

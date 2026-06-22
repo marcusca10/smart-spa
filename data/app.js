@@ -17,8 +17,8 @@ let cfgDirty = false;   // form has edits not yet saved
 let cfgLoaded = false;  // config has been fetched into the form at least once
 
 function activeTab() {
-  const el = document.querySelector('.tab.active');
-  return el ? el.dataset.tab : 'dashboard';
+  const el = document.querySelector('.page.active');
+  return el ? el.id : 'dashboard';
 }
 
 function markDirty() {
@@ -35,26 +35,45 @@ function clearDirty() {
 function switchTab(name) {
   $$('.tab').forEach((x) => x.classList.toggle('active', x.dataset.tab === name));
   $$('.page').forEach((x) => x.classList.toggle('active', x.id === name));
+  $('#notifBtn').classList.toggle('active', name === 'notifications');
   if (SETTINGS_TABS.includes(name) && !cfgLoaded) loadConfig();
 }
 
+// Navigate to a tab/page, prompting to save or discard unsaved config edits
+// when leaving one of the settings sections.
+async function gotoTab(target) {
+  const cur = activeTab();
+  if (target === cur) return;
+  const leavingSettings =
+    SETTINGS_TABS.includes(cur) && !SETTINGS_TABS.includes(target);
+  if (leavingSettings && cfgDirty) {
+    const choice = await confirmUnsaved();
+    if (choice === 'cancel') return;
+    if (choice === 'save') { await saveConfig(); return; }  // reboots
+    if (choice === 'discard') await loadConfig();
+  }
+  switchTab(target);
+}
+
 $$('.tab').forEach((t) => {
-  t.addEventListener('click', async () => {
-    const target = t.dataset.tab;
-    const cur = activeTab();
-    if (target === cur) return;
-    // Prompt when leaving the settings tabs with unsaved edits.
-    const leavingSettings =
-      SETTINGS_TABS.includes(cur) && !SETTINGS_TABS.includes(target);
-    if (leavingSettings && cfgDirty) {
-      const choice = await confirmUnsaved();
-      if (choice === 'cancel') return;
-      if (choice === 'save') { await saveConfig(); return; }  // reboots
-      if (choice === 'discard') await loadConfig();
-    }
-    switchTab(target);
-  });
+  t.addEventListener('click', () => gotoTab(t.dataset.tab));
 });
+
+$('#notifBtn').addEventListener('click', () => gotoTab('notifications'));
+
+// Jump to the configuration tab and expand the Network section so the user can
+// finish Wi-Fi setup (used by the access-point-mode prompt).
+async function openWifiSetup() {
+  await gotoTab('config');
+  const net = document.getElementById('netSection');
+  if (!net) return;
+  net.open = true;
+  net.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const ssid = $('#cfgForm').elements['wifiSsid'];
+  if (ssid) setTimeout(() => ssid.focus({ preventScroll: true }), 350);
+}
+
+$('#apSetupBtn').addEventListener('click', openWifiSetup);
 
 // Any edit inside the settings form flags it dirty.
 $('#cfgForm').addEventListener('input', markDirty);
@@ -113,27 +132,18 @@ function render(s) {
   $('#energy').textContent = s.energyKwh + ' kWh';
   $('#circ').textContent = s.circulation ? 'On' : 'Off';
 
-  // Faults
-  const f = $('#faults');
-  f.innerHTML = '';
-  const add = (txt) => {
-    const d = document.createElement('div');
-    d.className = 'fault';
-    d.textContent = txt;
-    f.appendChild(d);
-  };
-  if (Array.isArray(s.errors) && s.errors.length) {
-    s.errors.forEach((e) => {
-      const code = String(e.code).padStart(2, '0');
-      add('E' + code + ' · ' + (e.title || 'Error'));
-    });
-  }
+  // Notifications (errors today; warnings / info can be added later)
+  updateNotifications(s);
 
   // Connectivity
   const conn = $('#conn');
   conn.textContent = '\u25cf ' + (s.wifi ? s.ip : 'AP mode') +
     (s.mqtt ? ' \u2022 MQTT' : '');
   conn.className = 'conn ' + (s.wifi ? 'online' : 'offline');
+
+  // Access-point mode: surface a prompt to finish Wi-Fi setup. The user opens
+  // the Wi-Fi settings via the banner button (no automatic navigation).
+  $('#apBanner').classList.toggle('hidden', !!s.wifi);
 
   // About tab (populated opportunistically from status)
   const setText = (id, v) => { const el = $('#' + id); if (el) el.textContent = v; };
@@ -432,17 +442,44 @@ async function saveConfig() {
   delete out.availableDrivers;
   delete out.availableDisplays;
 
-  const r = await fetch('api/config', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(out),
-  });
+  const target = {
+    ssidChanged: (out.wifiSsid || '') !== (cfgCache.wifiSsid || ''),
+    ssid: out.wifiSsid || '',
+  };
+
+  showReboot(reconnectPlan(target));
+  let r;
+  try {
+    // Bound the request: the controller reboots right after replying, so the
+    // response often never arrives and an un-bounded fetch would hang here,
+    // leaving the reconnect loop (and its fallback link) to never start.
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), RECONNECT.intervalMs);
+    try {
+      r = await fetch('api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(out),
+        signal: ctrl.signal,
+      });
+    } finally {
+      clearTimeout(to);
+    }
+  } catch (e) {
+    // The connection almost always drops here: the controller reboots to apply
+    // the new settings before the response reaches us, and a changed SSID moves
+    // it to another network. Treat it as a pending reboot and verify by
+    // reconnecting instead of reporting a false "save failed".
+    clearDirty();
+    verifyAfterReboot(target);
+    return;
+  }
   if (r.ok) {
     clearDirty();
-    alert('Saved. The controller will reboot.');
-    fetch('api/reboot', { method: 'POST' });
+    verifyAfterReboot(target);
   } else {
-    alert('Save failed.');
+    hideReboot();
+    toast(t('save.failed'), 'error');
   }
 }
 
@@ -452,6 +489,203 @@ $('#cfgForm').addEventListener('submit', (e) => {
 });
 
 $('#discardBtn').addEventListener('click', () => loadConfig());
+
+// ---------- Notification center ----------
+// Builds the notification list from the current status. Errors are surfaced
+// today; warnings and informational messages can be appended here later.
+function buildNotifications(s) {
+  const list = [];
+  if (Array.isArray(s.errors)) {
+    s.errors.forEach((e) => {
+      const code = String(e.code).padStart(2, '0');
+      list.push({
+        level: 'error',
+        title: 'E' + code + ' \u00b7 ' + (e.title || 'Error'),
+        detail: t('notif.errorDetail'),
+      });
+    });
+  }
+  if (s && s.wifi === false) {
+    list.push({
+      level: 'info',
+      title: t('ap.notif.title'),
+      detail: t('ap.notif.detail'),
+    });
+  }
+  return list;
+}
+
+const LEVEL_ICON = { error: '\u26A0\uFE0F', warning: '\u26A0\uFE0F', info: '\u2139\uFE0F' };
+
+function updateNotifications(s) {
+  const list = buildNotifications(s);
+
+  // Badge: number of active messages.
+  const badge = $('#notifBadge');
+  badge.textContent = list.length > 99 ? '99+' : String(list.length);
+  badge.classList.toggle('hidden', list.length === 0);
+
+  // List on the notifications page.
+  const wrap = $('#notifList');
+  wrap.innerHTML = '';
+  list.forEach((n) => {
+    const item = document.createElement('div');
+    item.className = 'notif-item ' + n.level;
+    const ico = document.createElement('span');
+    ico.className = 'notif-item-ico';
+    ico.textContent = LEVEL_ICON[n.level] || LEVEL_ICON.info;
+    const body = document.createElement('div');
+    body.className = 'notif-item-body';
+    const title = document.createElement('div');
+    title.className = 'notif-item-title';
+    title.textContent = n.title;
+    body.appendChild(title);
+    if (n.detail) {
+      const detail = document.createElement('div');
+      detail.className = 'notif-item-detail';
+      detail.textContent = n.detail;
+      body.appendChild(detail);
+    }
+    item.appendChild(ico);
+    item.appendChild(body);
+    wrap.appendChild(item);
+  });
+  $('#notifEmpty').classList.toggle('hidden', list.length !== 0);
+}
+
+// ---------- Reboot / reconnect overlay + toast ----------
+// One place to tune how the page re-checks the controller after it reboots:
+// probe every `intervalMs`, give up after `retries` attempts and offer a link.
+const RECONNECT = { intervalMs: 2500, retries: 3 };
+
+// Work out what to tell the user and where the controller will be reachable
+// once it has rebooted, based on what was changed. Each scenario uses the
+// address that is actually reachable in that state: the setup AP keeps its
+// fixed IP, a Wi-Fi join is found by hostname (.local), and an ordinary save
+// stays on the address you are already using.
+function reconnectPlan(target) {
+  if (target.factoryReset) {
+    return {
+      title: t('reconnect.reset.title'),
+      intro: t('reconnect.reset.intro', DEVICE_DEFAULTS),
+      steps: t('reconnect.reset.steps', DEVICE_DEFAULTS),
+      url: 'http://' + DEVICE_DEFAULTS.apIp,
+    };
+  }
+  if (target.ssidChanged) {
+    const host = cfgCache.hostname || DEVICE_DEFAULTS.host;
+    return {
+      title: t('reconnect.ssid.title', { ssid: target.ssid }),
+      intro: t('reconnect.ssid.intro', { ssid: target.ssid }),
+      steps: t('reconnect.ssid.steps', { ssid: target.ssid }),
+      url: 'http://' + host + '.local',
+    };
+  }
+  return {
+    title: t('reconnect.save.title'),
+    intro: t('reconnect.save.intro'),
+    steps: null,
+    url: location.href,
+  };
+}
+
+// Render the message-centre style card and open the overlay. The animated
+// "reconnecting" hint is on while we are actively retrying.
+function showReboot(plan) {
+  $('#rebootTitle').textContent = plan.title || '';
+  $('#rebootMsg').textContent = plan.intro || '';
+  const ol = $('#rebootSteps');
+  ol.innerHTML = '';
+  (plan.steps || []).forEach((s) => {
+    const li = document.createElement('li');
+    li.textContent = s;
+    ol.appendChild(li);
+  });
+  ol.classList.toggle('hidden', !(plan.steps && plan.steps.length));
+  $('#rebootReconnectingText').textContent = t('reconnect.reconnecting');
+  setReconnecting(true);
+  $('#rebootLinkWrap').classList.add('hidden');
+  $('#rebootOverlay').classList.remove('hidden');
+}
+
+// The reconnecting hint only shows while a retry is in progress.
+function setReconnecting(on) {
+  $('#rebootReconnecting').classList.toggle('hidden', !on);
+}
+
+// Out of retries: stop the hint and offer a direct link to the known address.
+function showRebootLink(plan) {
+  setReconnecting(false);
+  $('#rebootLinkIntro').textContent = t('reconnect.linkIntro');
+  const a = $('#rebootLink');
+  a.textContent = plan.url;
+  a.href = plan.url;
+  $('#rebootLinkWrap').classList.remove('hidden');
+}
+
+function hideReboot() {
+  $('#rebootOverlay').classList.add('hidden');
+  setReconnecting(false);
+  $('#rebootLinkWrap').classList.add('hidden');
+}
+
+let toastTimer = null;
+function toast(msg, kind) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (kind ? ' ' + kind : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    t.className = 'toast' + (kind ? ' ' + kind : '');
+  }, 4000);
+}
+
+// After a save or reset the controller reboots. Show guidance, probe a few
+// times, and confirm the outcome. If it never comes back to this page (it moved
+// networks or dropped to setup mode), stop and offer a direct link instead.
+function verifyAfterReboot(target) {
+  const plan = reconnectPlan(target);
+  showReboot(plan);
+  let attempt = 0;
+  const probe = async () => {
+    try {
+      // Bound each attempt: a probe against a rebooting controller can hang on
+      // a stalled TCP connection, which would stop the retry count from
+      // advancing and the fallback link from ever appearing.
+      const ctrl = new AbortController();
+      const to = setTimeout(() => ctrl.abort(), RECONNECT.intervalMs);
+      let r;
+      try {
+        r = await fetch('api/status', { cache: 'no-store', signal: ctrl.signal });
+      } finally {
+        clearTimeout(to);
+      }
+      if (r.ok) { await onReconnected(target); return; }
+    } catch (e) { /* still rebooting or timed out */ }
+    attempt++;
+    if (attempt >= RECONNECT.retries) { showRebootLink(plan); return; }
+    setTimeout(probe, RECONNECT.intervalMs);
+  };
+  setTimeout(probe, RECONNECT.intervalMs);
+}
+
+// Reachable again after the reboot: refresh state and report the outcome. For
+// an SSID change we compare what the device actually stored to confirm it stuck.
+async function onReconnected(target) {
+  hideReboot();
+  await loadConfig();   // refreshes the form and cfgCache from the device
+  poll();               // refreshes the dashboard
+  if (target.factoryReset) {
+    toast(t('save.resetOk'), 'ok');
+  } else if (target.ssidChanged) {
+    const ok = (cfgCache.wifiSsid || '') === target.ssid;
+    toast(ok ? t('save.ssidOk', { ssid: target.ssid })
+             : t('save.ssidMismatch', { ssid: target.ssid }),
+          ok ? 'ok' : 'error');
+  } else {
+    toast(t('save.ok'), 'ok');
+  }
+}
 
 // ---------- WiFi network scan (SSID picker) ----------
 function signalLabel(rssi) {
@@ -504,11 +738,11 @@ async function scanWifi() {
   const btn = $('#scanWifiBtn');
   const status = $('#scanStatus');
   btn.disabled = true;
-  status.textContent = 'Scanning\u2026';
+  status.textContent = t('scan.scanning');
   try {
     for (let attempt = 0; attempt < 15; attempt++) {
       const r = await fetch('api/wifi/scan');
-      if (!r.ok) { status.textContent = 'Scan failed.'; return; }
+      if (!r.ok) { status.textContent = t('scan.failed'); return; }
       const d = await r.json();
       if (d.scanning) {
         await new Promise((res) => setTimeout(res, 1000));
@@ -517,13 +751,13 @@ async function scanWifi() {
       const nets = (d.networks || []).sort((a, b) => b.rssi - a.rssi);
       renderNetworks(nets);
       status.textContent = nets.length
-        ? nets.length + ' network(s) found \u2014 tap one to select.'
-        : 'No networks found.';
+        ? t('scan.found', { n: nets.length })
+        : t('scan.none');
       return;
     }
-    status.textContent = 'Scan timed out.';
+    status.textContent = t('scan.timeout');
   } catch (e) {
-    status.textContent = 'Scan failed.';
+    status.textContent = t('scan.failed');
   } finally {
     btn.disabled = false;
   }
@@ -572,13 +806,12 @@ function openModal({ title, message, buttons, requireCheck, checkText }) {
 
 function confirmUnsaved() {
   return openModal({
-    title: 'Unsaved changes',
-    message: 'You have unsaved configuration changes. ' +
-             'Save them before leaving this section?',
+    title: t('modal.unsaved.title'),
+    message: t('modal.unsaved.message'),
     buttons: [
-      { label: 'Cancel', value: 'cancel', class: 'secondary' },
-      { label: 'Discard', value: 'discard', class: 'danger' },
-      { label: 'Save', value: 'save', class: 'primary' },
+      { label: t('modal.cancel'), value: 'cancel', class: 'secondary' },
+      { label: t('modal.discard'), value: 'discard', class: 'danger' },
+      { label: t('modal.save'), value: 'save', class: 'primary' },
     ],
   });
 }
@@ -586,24 +819,35 @@ function confirmUnsaved() {
 // ---------- Factory reset ----------
 $('#factoryResetBtn').addEventListener('click', async () => {
   const choice = await openModal({
-    title: 'Factory reset',
-    message: 'This permanently erases every setting (WiFi, MQTT, schedules, ' +
-             'calibration and credentials) and restarts with factory defaults. ' +
-             'You will need to reconnect through the setup access point.',
+    title: t('modal.reset.title'),
+    message: t('modal.reset.message'),
     requireCheck: true,
-    checkText: 'I understand this cannot be undone',
+    checkText: t('modal.reset.check'),
     buttons: [
-      { label: 'Cancel', value: 'cancel', class: 'secondary' },
-      { label: 'Erase & reboot', value: 'reset', class: 'danger', requireCheck: true },
+      { label: t('modal.cancel'), value: 'cancel', class: 'secondary' },
+      { label: t('modal.reset.confirm'), value: 'reset', class: 'danger', requireCheck: true },
     ],
   });
   if (choice !== 'reset') return;
   clearDirty();  // suppress the beforeunload warning
-  try { await fetch('api/factory-reset', { method: 'POST' }); } catch (e) { /* reboots */ }
-  alert('Factory reset complete. The controller is rebooting with default settings.');
+  // Show guidance first: the device reboots and drops the connection, so the
+  // POST may hang. Fire it without awaiting and let the reconnect loop take over.
+  verifyAfterReboot({ factoryReset: true });
+  fetch('api/factory-reset', { method: 'POST' }).catch(() => {
+    /* device reboots; the connection drops */
+  });
 });
 
 
 // ---------- Boot ----------
+// Apply translatable copy that lives statically in the markup.
+function applyStaticText() {
+  $('#apBannerTitle').textContent = t('ap.banner.title');
+  $('#apBannerText').textContent = t('ap.banner.text');
+  $('#apSetupBtn').textContent = t('ap.banner.button');
+  $('#notifEmpty').textContent = t('notif.empty');
+}
+
+applyStaticText();
 poll();
 setInterval(poll, 2000);
