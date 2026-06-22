@@ -81,6 +81,7 @@ class MqttService {
   HABinarySensor* sensorFault_ = nullptr;
   HABinarySensor* flowFault_ = nullptr;
   HABinarySensor* overTemp_ = nullptr;
+  HASensor* error_ = nullptr;
 
   bool enabled_ = false;
   bool genericEnabled_ = false;

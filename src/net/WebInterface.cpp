@@ -7,6 +7,7 @@
 #include <LittleFS.h>
 
 #include "config/Config.h"
+#include "core/SpaError.h"
 #include "drivers/SpaDriverRegistry.h"
 #include "display/DisplayRegistry.h"
 #include "util/Log.h"
@@ -70,6 +71,15 @@ String WebInterface::buildStatusJson() {
   doc["sensorFault"] = st.sensorFault;
   doc["flowFault"] = st.flowFault;
   doc["overTemp"] = st.overTemp;
+
+  // Active error codes (see core/SpaError.h), most severe first. The titles
+  // are sent so the UI stays in sync with the firmware error table.
+  JsonArray errs = doc["errors"].to<JsonArray>();
+  for (uint8_t i = 0; i < st.errorCount; i++) {
+    JsonObject e = errs.add<JsonObject>();
+    e["code"] = st.errorCodes[i];
+    e["title"] = spaErrorTitle(st.errorCodes[i]);
+  }
 
   doc["powerW"] = st.powerNowW;
   doc["energyKwh"] = serialized(String(st.energyWh / 1000.0, 3));

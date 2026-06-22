@@ -28,6 +28,12 @@ struct SpaState {
   bool flowFault = false;    // |water-heater| too large => no flow
   bool overTemp = false;     // water above max setpoint
 
+  // Aggregated active error codes (see core/SpaError.h), most severe first.
+  // errorCodes[0] is the "primary" code shown on the physical panel.
+  static constexpr uint8_t kMaxErrors = 8;
+  uint8_t errorCodes[kMaxErrors] = {0};
+  uint8_t errorCount = 0;
+
   // Energy estimation.
   double energyWh = 0.0;     // cumulative estimated energy
   uint16_t powerNowW = 0;    // instantaneous estimated power draw

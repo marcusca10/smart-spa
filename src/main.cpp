@@ -47,7 +47,9 @@ void setup() {
   delay(200);
   LOGI(TAG, "Smart-SPA %s booting", SPA_FW_VERSION);
 
-  if (!LittleFS.begin(true)) {
+  // The LittleFS partition is named "littlefs" in partitions.csv; the Arduino
+  // default label is "spiffs", so the label must be passed explicitly.
+  if (!LittleFS.begin(true, "/littlefs", 10, "littlefs")) {
     LOGE(TAG, "LittleFS mount failed");
   }
   g_config.load();

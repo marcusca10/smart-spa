@@ -71,6 +71,9 @@ class Vl700sDisplay : public SpaDisplay {
   // Render the temperature into the four digits + decimal-point flag.
   void encodeTemperature();
 
+  // Render an active error as "E<code>" (two-digit), blinking for attention.
+  void encodeError();
+
   // Drive one complete frame: clock out 48 bits LSB first while sampling the
   // returning button byte.
   void transmitFrame();

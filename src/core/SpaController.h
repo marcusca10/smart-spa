@@ -47,6 +47,8 @@ class SpaController {
  private:
   void handlePanelButton(SpaButton b);
   void runControl();          // thermostat + safety + schedules
+  void updateErrors(bool waterFault, bool heaterFault, bool flowFault,
+                    bool overTemp);  // aggregate active error codes
   void updateEnergy();
   void applyOutputs();        // push actuator state to the driver
   void updateDisplay();

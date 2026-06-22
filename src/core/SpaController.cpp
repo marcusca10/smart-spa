@@ -4,6 +4,7 @@
 #include <math.h>
 
 #include "config/Config.h"
+#include "core/SpaError.h"
 #include "util/Log.h"
 
 #define TAG "ctrl"
@@ -72,7 +73,9 @@ void SpaController::runControl() {
   float water = driver_->readWaterTempC();
   float heater = driver_->readHeaterTempC();
 
-  bool sensorFault = isnan(water) || isnan(heater);
+  bool waterFault = isnan(water);
+  bool heaterFault = isnan(heater);
+  bool sensorFault = waterFault || heaterFault;
   state_.waterTempC = water;
   state_.heaterTempC = heater;
   state_.sensorFault = sensorFault;
@@ -87,6 +90,9 @@ void SpaController::runControl() {
   // Over-temperature guard (software backup to the LM393 hardware cutoff).
   bool overTemp = !sensorFault && (water >= g_config.maxSetpointC + 2.0f);
   state_.overTemp = overTemp;
+
+  // Aggregate active error codes (most severe first) for panel / MQTT / UI.
+  updateErrors(waterFault, heaterFault, flowFault, overTemp);
 
   // Schedule evaluation.
   ScheduleDecision sched = scheduler_.evaluate();
@@ -137,6 +143,33 @@ void SpaController::runControl() {
   }
 }
 
+// Build the list of active error codes (see core/SpaError.h), ordered most
+// severe first; errorCodes[0] is the code shown on the physical panel.
+void SpaController::updateErrors(bool waterFault, bool heaterFault,
+                                bool flowFault, bool overTemp) {
+  uint8_t codes[SpaState::kMaxErrors];
+  uint8_t n = 0;
+  auto add = [&](SpaErrorCode c) {
+    if (n < SpaState::kMaxErrors) codes[n++] = (uint8_t)c;
+  };
+  if (overTemp) add(SpaErrorCode::OverTemperature);
+  if (flowFault) add(SpaErrorCode::NoFlow);
+  if (waterFault) add(SpaErrorCode::WaterSensorFault);
+  if (heaterFault) add(SpaErrorCode::HeaterSensorFault);
+
+  bool changed = (n != state_.errorCount);
+  for (uint8_t i = 0; i < n && !changed; i++) {
+    if (state_.errorCodes[i] != codes[i]) changed = true;
+  }
+  if (!changed) return;
+
+  state_.errorCount = n;
+  for (uint8_t i = 0; i < SpaState::kMaxErrors; i++) {
+    state_.errorCodes[i] = (i < n) ? codes[i] : 0;
+  }
+  markChanged();
+}
+
 void SpaController::updateEnergy() {
   uint32_t now = millis();
   uint32_t dtMs = now - lastEnergyMs_;
@@ -175,6 +208,7 @@ void SpaController::updateDisplay() {
   ps.pump2On = state_.pump2Speed > 0;
   ps.lightOn = state_.light;
   ps.fault = state_.sensorFault || state_.flowFault || state_.overTemp;
+  ps.errorCode = state_.errorCount > 0 ? state_.errorCodes[0] : 0;
   display_->update(ps);
 }
 

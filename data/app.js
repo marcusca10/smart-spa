@@ -122,9 +122,12 @@ function render(s) {
     d.textContent = txt;
     f.appendChild(d);
   };
-  if (s.sensorFault) add('Sensor fault');
-  if (s.flowFault) add('No flow');
-  if (s.overTemp) add('Over temp');
+  if (Array.isArray(s.errors) && s.errors.length) {
+    s.errors.forEach((e) => {
+      const code = String(e.code).padStart(2, '0');
+      add('E' + code + ' · ' + (e.title || 'Error'));
+    });
+  }
 
   // Connectivity
   const conn = $('#conn');

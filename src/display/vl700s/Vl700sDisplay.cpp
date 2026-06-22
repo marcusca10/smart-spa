@@ -113,12 +113,32 @@ void Vl700sDisplay::encodeTemperature() {
   }
 }
 
+void Vl700sDisplay::encodeError() {
+  // Two-digit code as "E<tens><ones>", blinking to draw attention.
+  uint8_t code = display_.errorCode;
+  uint8_t tens = (code / 10) % 10;
+  uint8_t ones = code % 10;
+
+  if (blinkOn_) {
+    frame_[0] = glyph('E');
+    frame_[1] = glyph(char('0' + tens));
+    frame_[2] = glyph(char('0' + ones));
+  } else {
+    frame_[0] = frame_[1] = frame_[2] = kSegBlank;
+  }
+  frame_[3] = kSegBlank;
+}
+
 void Vl700sDisplay::encodeFrame() {
   frame_[0] = frame_[1] = frame_[2] = frame_[3] = kSegBlank;
   frame_[4] = 0;
   frame_[5] = 0;
 
-  encodeTemperature();
+  if (display_.errorCode != 0) {
+    encodeError();
+  } else {
+    encodeTemperature();
+  }
 
   // Byte 4 flags: indicate active heating with the up arrow.
   if (display_.heating) frame_[4] |= kFlagArrowUp;

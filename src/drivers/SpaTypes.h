@@ -57,6 +57,7 @@ struct PanelDisplayState {
   bool pump2On = false;
   bool lightOn = false;
   bool fault = false;
+  uint8_t errorCode = 0;  // 0 = none; otherwise show "E<code>" on the panel
   bool blink = false;  // e.g. while editing the setpoint
 };
 

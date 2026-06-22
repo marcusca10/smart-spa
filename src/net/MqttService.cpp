@@ -6,6 +6,7 @@
 #include <math.h>
 
 #include "config/Config.h"
+#include "core/SpaError.h"
 #include "util/Log.h"
 
 #define TAG "mqtt"
@@ -200,6 +201,11 @@ void MqttService::buildEntities(const SpaCapabilities& caps) {
   overTemp_ = new HABinarySensor("spa_over_temp");
   overTemp_->setName("Over Temperature");
   overTemp_->setDeviceClass("problem");
+
+  // ---- Active error (primary code title, or "OK") ----
+  error_ = new HASensor("spa_error");
+  error_->setName("Error");
+  error_->setIcon("mdi:alert");
 }
 
 void MqttService::loop() {
@@ -248,6 +254,10 @@ void MqttService::publishState(const SpaState& st) {
   if (sensorFault_) sensorFault_->setState(st.sensorFault);
   if (flowFault_) flowFault_->setState(st.flowFault);
   if (overTemp_) overTemp_->setState(st.overTemp);
+
+  if (error_) {
+    error_->setValue(st.errorCount > 0 ? spaErrorTitle(st.errorCodes[0]) : "OK");
+  }
 
   publishGenericState(st);
 }
@@ -358,11 +368,15 @@ void MqttService::publishGenericState(const SpaState& st) {
   doc["sensorFault"] = st.sensorFault;
   doc["flowFault"] = st.flowFault;
   doc["overTemp"] = st.overTemp;
+  doc["errorCode"] = st.errorCount > 0 ? st.errorCodes[0] : 0;
+  doc["errorTitle"] = st.errorCount > 0 ? spaErrorTitle(st.errorCodes[0]) : "";
+  JsonArray errs = doc["errors"].to<JsonArray>();
+  for (uint8_t i = 0; i < st.errorCount; i++) errs.add(st.errorCodes[i]);
   doc["powerNowW"] = st.powerNowW;
   doc["energyWh"] = st.energyWh;
   doc["uptime"] = millis() / 1000;
 
-  char buf[512];
+  char buf[640];
   size_t n = serializeJson(doc, buf, sizeof(buf));
   if (n > 0 && n < sizeof(buf)) {
     mqtt_.publish(stateTopic_.c_str(), buf, true);
