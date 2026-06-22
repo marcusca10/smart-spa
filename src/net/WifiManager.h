@@ -22,7 +22,7 @@ class WifiManager {
   String ipAddress() const;
 
  private:
-  bool connectStation(uint32_t timeoutMs);
+  bool connectStation(uint32_t timeoutMs, bool keepAp = false);
   void startAccessPoint();
 
   Mode mode_ = Mode::Disconnected;

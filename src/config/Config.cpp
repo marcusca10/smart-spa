@@ -70,34 +70,43 @@ void Config::toJson(JsonObject o) const {
 }
 
 void Config::fromJson(JsonObjectConst o) {
-  hostname = o["hostname"] | hostname;
-  timezone = o["timezone"] | timezone;
-  tzName = o["tzName"] | tzName;
-  ntpServer = o["ntpServer"] | ntpServer;
-  ntpServer2 = o["ntpServer2"] | ntpServer2;
-  ntpServer3 = o["ntpServer3"] | ntpServer3;
+  // Trim leading/trailing whitespace from text fields. Copy/paste from a
+  // password manager or web page commonly appends a stray space (e.g. to an
+  // SSID, which then no longer matches the real network). Secret fields
+  // (passwords) are left verbatim, since a space may be a valid character.
+  auto trimmed = [](String s) -> String {
+    s.trim();
+    return s;
+  };
 
-  wifiSsid = o["wifiSsid"] | wifiSsid;
+  hostname = trimmed(o["hostname"] | hostname);
+  timezone = trimmed(o["timezone"] | timezone);
+  tzName = trimmed(o["tzName"] | tzName);
+  ntpServer = trimmed(o["ntpServer"] | ntpServer);
+  ntpServer2 = trimmed(o["ntpServer2"] | ntpServer2);
+  ntpServer3 = trimmed(o["ntpServer3"] | ntpServer3);
+
+  wifiSsid = trimmed(o["wifiSsid"] | wifiSsid);
   wifiPassword = o["wifiPassword"] | wifiPassword;
-  apSsid = o["apSsid"] | apSsid;
+  apSsid = trimmed(o["apSsid"] | apSsid);
   apPassword = o["apPassword"] | apPassword;
 
-  adminUser = o["adminUser"] | adminUser;
+  adminUser = trimmed(o["adminUser"] | adminUser);
   adminPassword = o["adminPassword"] | adminPassword;
 
   mqttEnabled = o["mqttEnabled"] | mqttEnabled;
-  mqttHost = o["mqttHost"] | mqttHost;
+  mqttHost = trimmed(o["mqttHost"] | mqttHost);
   mqttPort = o["mqttPort"] | mqttPort;
-  mqttUser = o["mqttUser"] | mqttUser;
+  mqttUser = trimmed(o["mqttUser"] | mqttUser);
   mqttPassword = o["mqttPassword"] | mqttPassword;
-  mqttBaseTopic = o["mqttBaseTopic"] | mqttBaseTopic;
+  mqttBaseTopic = trimmed(o["mqttBaseTopic"] | mqttBaseTopic);
   mqttHeartbeatSec = o["mqttHeartbeatSec"] | mqttHeartbeatSec;
 
   haDiscovery = o["haDiscovery"] | haDiscovery;
-  haDiscoveryPrefix = o["haDiscoveryPrefix"] | haDiscoveryPrefix;
+  haDiscoveryPrefix = trimmed(o["haDiscoveryPrefix"] | haDiscoveryPrefix);
 
-  driverId = o["driverId"] | driverId;
-  displayId = o["displayId"] | displayId;
+  driverId = trimmed(o["driverId"] | driverId);
+  displayId = trimmed(o["displayId"] | displayId);
 
   useFahrenheit = o["useFahrenheit"] | useFahrenheit;
   setpointC = o["setpointC"] | setpointC;

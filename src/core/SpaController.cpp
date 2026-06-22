@@ -12,6 +12,8 @@
 namespace {
 constexpr uint32_t kControlIntervalMs = 1000;  // thermostat cadence
 constexpr uint32_t kNotifyMinIntervalMs = 500; // debounce state notifications
+constexpr uint8_t kFaultClearCycles = 5;       // consecutive clean cycles to
+                                               // clear a latched fault
 }  // namespace
 
 SpaController g_controller;
@@ -73,22 +75,27 @@ void SpaController::runControl() {
   float water = driver_->readWaterTempC();
   float heater = driver_->readHeaterTempC();
 
-  bool waterFault = isnan(water);
-  bool heaterFault = isnan(heater);
+  bool waterFault = debounceFault(waterFaultLatched_, waterClearCount_,
+                                  isnan(water));
+  bool heaterFault = debounceFault(heaterFaultLatched_, heaterClearCount_,
+                                   isnan(heater));
   bool sensorFault = waterFault || heaterFault;
   state_.waterTempC = water;
   state_.heaterTempC = heater;
   state_.sensorFault = sensorFault;
 
   // Flow fault: large divergence between the two sensors implies no flow.
-  bool flowFault = false;
+  bool flowRaw = false;
   if (!sensorFault) {
-    flowFault = fabsf(water - heater) > g_config.flowFaultDeltaC;
+    flowRaw = fabsf(water - heater) > g_config.flowFaultDeltaC;
   }
+  bool flowFault = debounceFault(flowFaultLatched_, flowClearCount_, flowRaw);
   state_.flowFault = flowFault;
 
   // Over-temperature guard (software backup to the LM393 hardware cutoff).
-  bool overTemp = !sensorFault && (water >= g_config.maxSetpointC + 2.0f);
+  bool overTempRaw = !sensorFault && (water >= g_config.maxSetpointC + 2.0f);
+  bool overTemp =
+      debounceFault(overTempLatched_, overTempClearCount_, overTempRaw);
   state_.overTemp = overTemp;
 
   // Aggregate active error codes (most severe first) for panel / MQTT / UI.
@@ -135,12 +142,23 @@ void SpaController::runControl() {
   driver_->setHeater(hr);
   driver_->setCirculation(needCirc);
   driver_->setOzone(wantOzone);
+}
 
-  if (sensorFault) {
-    LOGW(TAG, "sensor fault: heater disabled");
-  } else if (flowFault) {
-    LOGW(TAG, "flow fault (dT=%.1f): heater disabled", fabsf(water - heater));
+// Asymmetric fault debounce: latch a fault the instant it appears (so the
+// heater is inhibited immediately) but only clear it after kFaultClearCycles
+// consecutive fault-free cycles, suppressing flapping from noisy sensors.
+bool SpaController::debounceFault(bool& latched, uint8_t& clearCount,
+                                 bool raw) {
+  if (raw) {
+    latched = true;
+    clearCount = 0;
+  } else if (latched) {
+    if (++clearCount >= kFaultClearCycles) {
+      latched = false;
+      clearCount = 0;
+    }
   }
+  return latched;
 }
 
 // Build the list of active error codes (see core/SpaError.h), ordered most
@@ -167,6 +185,16 @@ void SpaController::updateErrors(bool waterFault, bool heaterFault,
   for (uint8_t i = 0; i < SpaState::kMaxErrors; i++) {
     state_.errorCodes[i] = (i < n) ? codes[i] : 0;
   }
+
+  // Log only on transitions (not every control cycle) to keep the log clean.
+  if (n == 0) {
+    LOGI(TAG, "all errors cleared");
+  } else {
+    for (uint8_t i = 0; i < n; i++) {
+      LOGW(TAG, "error E%02u active: %s", codes[i], spaErrorTitle(codes[i]));
+    }
+  }
+
   markChanged();
 }
 

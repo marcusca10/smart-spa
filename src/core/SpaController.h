@@ -54,6 +54,11 @@ class SpaController {
   void updateDisplay();
   void markChanged() { dirty_ = true; }
 
+  // Asymmetric fault debounce: a fault latches immediately (fail-safe) but only
+  // clears after several consecutive fault-free cycles, so noisy/floating
+  // sensor inputs don't make the error state flap every control cycle.
+  bool debounceFault(bool& latched, uint8_t& clearCount, bool raw);
+
   SpaDriver* driver_ = nullptr;
   SpaDisplay* display_ = nullptr;
   SpaState state_;
@@ -62,6 +67,16 @@ class SpaController {
 
   bool ozoneManual_ = false;
   bool circManual_ = false;
+
+  // Latched fault states + consecutive-clear counters (see debounceFault).
+  bool waterFaultLatched_ = false;
+  bool heaterFaultLatched_ = false;
+  bool flowFaultLatched_ = false;
+  bool overTempLatched_ = false;
+  uint8_t waterClearCount_ = 0;
+  uint8_t heaterClearCount_ = 0;
+  uint8_t flowClearCount_ = 0;
+  uint8_t overTempClearCount_ = 0;
 
   uint32_t lastControlMs_ = 0;
   uint32_t lastEnergyMs_ = 0;

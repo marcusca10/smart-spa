@@ -181,6 +181,11 @@ void WebInterface::setupRoutes() {
         g_config.save();
         req->send(200, "application/json",
                   "{\"ok\":true,\"reboot\":true}");
+        // Reboot on the device side so applying the new config never depends
+        // on the browser sending a second /api/reboot request (which it only
+        // does after a blocking confirm dialog, and can be lost on AP switch).
+        delay(200);
+        ESP.restart();
       });
   server_.addHandler(cfgHandler);
 
